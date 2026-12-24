@@ -1,16 +1,25 @@
 {
-  "id": "coolcode-tool-template",
-  "title": "CoolCode Tool Starter",
-  "description": "A browser-only example that trims lines and removes exact duplicates.",
-  "category": "security",
-  "tags": ["text", "lines", "duplicates"],
-  "icon": "scan-search",
-  "url": "/coolcode-tool-template/",
-  "source": "https://github.com/jsdyer/coolcode-tool-template",
+  "id": "dialback",
+  "title": "Dial Back",
+  "description": "Explore Canadian radio listening by province, year and audience from 1999 to 2007. Turn the dial and guess the leading format.",
+  "category": "explorers",
+  "tags": [
+    "Statistics Canada",
+    "radio",
+    "music",
+    "broadcasting",
+    "Canadian history",
+    "quiz",
+    "CBC",
+    "listening time"
+  ],
+  "icon": "radio-tower",
+  "url": "/dialback/",
+  "source": "https://github.com/jsdyer/dialback",
   "hosting": "project",
   "access": "browser",
   "data_info": {
-    "mode": "local",
-    "detail": "The browser reads the text you paste and compares its lines."
+    "mode": "snapshot",
+    "detail": "Statistics Canada tables 22-10-0099-01 and 22-10-0100-01 report radio listening time by format for people aged 12 and up. Age breakdowns cover Canada only."
   }
 }

@@ -1,4 +1,4 @@
-"""Exercise the built starter at a project subpath in Chromium."""
+"""Exercise the radio archive at a project subpath in Chromium."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,13 +23,6 @@ def main():
     screenshots.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as temporary:
         shutil.copytree(ROOT / "dist", Path(temporary) / "example-tool")
-        example = Path(temporary) / "preset-fixture"
-        example.mkdir()
-        shutil.copytree(ROOT / "web", example / "web")
-        shutil.copytree(ROOT / "examples/common-pages", example / "common-pages")
-        for name in ("tool.json", "README.md"):
-            shutil.copyfile(ROOT / name, example / name)
-        build(example)
         server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=temporary))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -38,53 +31,74 @@ def main():
                 page = browser.new_page(viewport={"width": 1280, "height": 1000})
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                assert page.locator("#input").input_value() == "Halifax\nLangley\nHalifax\nVancouver"
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                assert "1 duplicate removed" in page.locator("#status").inner_text()
-                page.locator("#input").fill('<img src=x onerror="alert(1)">\n<img src=x onerror="alert(1)">')
-                assert page.locator("#output").input_value() == '<img src=x onerror="alert(1)">'
-                assert page.locator("img").count() == 0
-                page.locator("#clear").click()
-                assert page.locator("#output").input_value() == ""
-                assert "Paste one item per line" in page.locator("#status").inner_text()
-                page.locator("#sample").click()
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                page.screenshot(path=str(screenshots / "desktop.png"), full_page=True)
-                page.set_viewport_size({"width": 390, "height": 844})
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                assert page.locator("#input").bounding_box()["y"] < 844
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-                page.screenshot(path=str(screenshots / "mobile.png"), full_page=True)
-                page.goto(f"http://127.0.0.1:{server.server_port}/preset-fixture/dist/remove-duplicate-cities/")
-                assert page.locator("#output").input_value() == "Vancouver\nHalifax\nCharlottetown"
-                page.locator("#input").fill("Surrey\nSurrey\nOttawa")
-                assert page.locator("#output").input_value() == "Surrey\nOttawa"
-                page.get_by_role("button", name="Restore example").click()
-                assert page.locator("#output").input_value() == "Vancouver\nHalifax\nCharlottetown"
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                for mode in ("light", "dark"):
-                    page.emulate_media(color_scheme=mode)
-                    for theme in ("forest", "clay", "orchid", "lagoon", "cobalt"):
-                        ratios = page.evaluate("""theme => {
-                          document.documentElement.dataset.theme = theme;
-                          function luminance(rgb) {
-                            const values = rgb.match(/[0-9]+/g).slice(0,3).map(n => n/255)
-                              .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
-                            return .2126*values[0]+.7152*values[1]+.0722*values[2];
-                          }
-                          return [['body','body'],['#status','section'],['#input','#input'],['#sample','#sample']]
-                            .map(([fg,bg]) => {
-                              const a=luminance(getComputedStyle(document.querySelector(fg)).color);
-                              const b=luminance(getComputedStyle(document.querySelector(bg)).backgroundColor);
-                              return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
-                            });
-                        }""", theme)
-                        assert min(ratios) >= 4.5, (theme, mode, ratios)
+                page.route("**/assets/tool-metrics.js*", lambda route: route.fulfill(status=204))
+                base = f"http://127.0.0.1:{server.server_port}/example-tool/"
+                page.set_default_timeout(6000)
+                page.goto(base)
+                l = page.locator
+                l("#explorer").wait_for()
+                assert l("#value").inner_text() == "35.9%"
+                assert l("#comparison button").count() == 10
+                page.screenshot(path=screenshots / "dialback-desktop.png", full_page=True)
+                l("#knob").press("Home")
+                assert l("#value").inner_text() == "39.7%"
+                assert "line 102 " in l("#source").inner_text()
+                l("#rank [data-key=dance]").click()
+                assert "no row" in l("#source").inner_text()
+                l("#year").press("End")
+                assert l("#value").inner_text() == "0.0%"
+                l("#knob").click(position={"x":46, "y":8})
+                assert l("#year").input_value() == "2003"
+                l("#audience").click()
+                assert l("#comparison button").count() == 15
+                l("#group").select_option("m65")
+                l("#presets button").nth(1).click()
+                assert page.url.endswith("#audience=teens&year=2007&format=contemporary")
+                assert l("#value").inner_text() == "27.3%"
+                assert "line 1592" in l("#source").inner_text()
+                with page.expect_download() as download:
+                    l("#export").click()
+                assert len(download.value.path().read_text().splitlines()) == 1741
+                l("#sound").click()
+                assert l("#sound").get_attribute("aria-pressed") == "true"
+                page.set_viewport_size({"width":390, "height":844})
+                page.reload()
+                l("#explorer").wait_for()
+                page.evaluate("window.scrollTo(0,0)")
+                assert l("#station").inner_text() == "Contemporary"
+                assert l("#knob").bounding_box()["y"] < 844
+                page.screenshot(path=screenshots / "dialback-mobile.png", full_page=True)
+                l("#prev").click()
+                assert l("#year").input_value() == "2006"
+                l("#comparison button").first.click()
+                assert l("#group").input_value() == l("#comparison button").first.get_attribute("data-key")
+                l("#trend button").first.click()
+                assert l("#year").input_value() == "1999"
+                l("#play").click()
+                for i in range(5):
+                    l("#choices button").first.click()
+                    assert l("#choices .winner").count() == 1
+                    assert "22100099.csv" in l("#proof").inner_text()
+                    assert l("#proof a").get_attribute("href").endswith("22100099-eng.zip")
+                    if i < 4:
+                        l("#advance").click()
+                assert "Final score" in l("#answer").inner_text()
+                l("#advance").click()
+                assert "Round 1" in l("#round").text_content()
+                l("#choices button").first.click()
+                l("#inspect").click()
+                assert l("#rank button").first.get_attribute("aria-pressed") == "true"
+                page.goto(base + "#method")
+                l("#method p").first.wait_for()
+                l("#method a").first.click()
+                assert l("#value").inner_text() == "35.9%"
+                for width in (320,375,768,830,1024,1280):
+                    page.set_viewport_size({"width":width,"height":900})
+                    l("#group").select_option("nl")
+                    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width
                 assert not errors, errors
                 browser.close()
-            print("Browser checks passed: project subpath, sample, clear, safe text and mobile layout")
+            print("Browser checks passed for tuning, national views, quiz, CSV, deep links and mobile.")
         finally:
             server.shutdown()
 
