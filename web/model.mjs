@@ -12,7 +12,9 @@ export function catalog(data) {
   }
   const presets = data.presets.map(([label, mode, group, year, format]) =>
     ({ label, mode, group, year, format }));
-  return { ...data, tables, presets };
+  const pairs = data.pairs.map(([label, mode, group, year, format, vs]) =>
+    ({ label, mode, group, year, format, vs }));
+  return { ...data, tables, presets, pairs };
 }
 
 export function fromHash(db, hash) {
@@ -22,11 +24,16 @@ export function fromHash(db, hash) {
   const group = query.get(mode), year = Number(query.get('year')), format = query.get('format');
   if (!(Object.hasOwn(table.groups, group) && table.years.includes(year) &&
       Object.hasOwn(db.formats, format))) return db.presets[0];
-  return { mode, group, year, format };
+  const vs = query.get('vs');
+  const state = { mode, group, year, format };
+  if (Object.hasOwn(table.groups, vs) && vs !== group) state.vs = vs;
+  return state;
 }
 
-export function toHash({ mode, group, year, format }) {
-  return '#' + new URLSearchParams({ [mode]:group, year, format });
+export function toHash({ mode, group, year, format, vs }) {
+  const query = new URLSearchParams({ [mode]:group, year, format });
+  if (vs && vs !== group) query.set('vs', vs);
+  return '#' + query;
 }
 
 function ranked(keys, resolve) {
@@ -93,4 +100,68 @@ export function csv(table) {
       r.value.toFixed(1), r.vector, r.coordinate, r.line, table.zip]);
   }
   return rows.map(row => row.map(quote).join(',')).join('\r\n') + '\r\n';
+}
+
+// Pick a meaningful starting opponent without blending the two source tables.
+// For a missing format, still allow a second selection and show the gaps.
+export function opponent(db, state) {
+  const peers = Object.keys(db.tables[state.mode].groups).filter(g=>g!==state.group && g!=='ca');
+  const preset = db.pairs.find(p=>p.mode===state.mode && p.format===state.format && p.group===state.group);
+  if (preset) return preset.vs;
+  const ranked = view(db,state).groups;
+  const candidates = ranked.filter(g=>peers.includes(g.key));
+  return candidates[0].key;
+}
+
+export function comparison(db, state) {
+  const {mode, group, year, format, vs} = state;
+  const table = db.tables[mode];
+  if (!vs || vs===group || !Object.hasOwn(table.groups,vs)) return null;
+  const point = (year, format) => {
+    const left = table.get({group,year,format});
+    const right = table.get({group:vs,year,format});
+    const gap = left && right ? Math.round((left.value-right.value)*10)/10 : null;
+    return {year,format,left,right,gap};
+  };
+  const magnitude = row => row.gap===null ? -1 : Math.abs(row.gap);
+  const all = Object.keys(db.formats).map(key=>point(year,key))
+    .sort((a,b)=>magnitude(b)-magnitude(a));
+  const trend = table.years.map(y=>point(y,format));
+  const maximum = rows => Math.max(0,...rows.flatMap(r=>[r.left?.value ?? 0,r.right?.value ?? 0]));
+  const observed = trend.filter(r=>r.gap!==null);
+  const widest = observed.slice().sort((a,b)=>magnitude(b)-magnitude(a))[0];
+  const closest = observed.slice().sort((a,b)=>magnitude(a)-magnitude(b))[0];
+  return {current:point(year,format),all,trend,widest,closest,peak:maximum(trend),maximum:maximum(all)};
+}
+
+export function pairQuestion(db, state) {
+  const match = comparison(db,state)?.current;
+  if (!match?.gap) return null;
+  const {left,right,gap} = match;
+  return { choices:[left,right], winner:gap>0 ? left : right, pair:state };
+}
+
+// A fresh question for each format. The quiz uses only two provinces
+// (or two non-overlapping national bands) with different published shares.
+export function pairQuiz(db, mode, random=Math.random) {
+  const {groups,years} = db.tables[mode];
+  const peers = Object.keys(groups).filter(g=>g!=='ca' && !g.endsWith('plus'));
+  const rounds = [];
+  for (const format of shuffled(Object.keys(db.formats),random)) {
+    for (const year of shuffled(years,random)) {
+      const order = shuffled(peers,random);
+      const group = order[0];
+      const first = db.tables[mode].get({group,year,format});
+      if (!first) continue;
+      const vs = order.find(g=>{
+        const peer = db.tables[mode].get({group:g,year,format});
+        return peer && first.value !== peer.value;
+      });
+      if (!vs) continue;
+      rounds.push(pairQuestion(db,{mode,group,year,format,vs}));
+      break;
+    }
+    if (rounds.length===db.rounds) break;
+  }
+  return rounds;
 }

@@ -2,6 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import os
 import shutil
 import tempfile
 import sys
@@ -27,7 +28,7 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as p:
-                browser = p.chromium.launch()
+                browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
                 page = browser.new_page(viewport={"width": 1280, "height": 1000})
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
@@ -96,9 +97,66 @@ def main():
                     page.set_viewport_size({"width":width,"height":900})
                     l("#group").select_option("nl")
                     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width
+                l("#versus").click()
+                l("#matchups button").first.click()
+                pair = "#place=ab&year=2007&format=country&vs=ns"
+                assert page.url == base + pair
+                expect(l("#gap")).to_contain_text("Nova Scotia had the higher share by 0.9")
+                expect(l("#spread-note")).to_contain_text("14.0 percentage points")
+                assert l("#spread button").count() == 13
+                l("#widest").click()
+                expect(l("#gap")).to_contain_text("Nova Scotia had the higher share by 10.7")
+                l("#closest").click()
+                expect(l("#gap")).to_contain_text("Alberta had the higher share by 0.2")
+                l("#duo-year").select_option("2007")
+                l("#swap").click()
+                assert l("#group").input_value() == "ns"
+                l("#group").select_option("ab")
+                assert l("#other").input_value() == "ns"
+                l("#spread button[data-key=dance]").click()
+                expect(l("#meters strong")).to_have_text(["0.0%", "0.0%"])
+                expect(l("#challenge")).to_be_disabled()
+                l("#duo-trend button").first.press("Enter")
+                expect(l("#meters strong")).to_have_text(["—", "—"])
+                expect(l("#challenge")).to_be_disabled()
+                l("#duo-year").select_option("2007")
+                l("#format").select_option("country")
+                assert page.url == base + pair
+                page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+                l("#challenge").click()
+                expect(l("#challenge-result")).to_contain_text("Question copied")
+                url = page.evaluate("navigator.clipboard.readText()")
+                assert url == base + pair + "&challenge=1"
+                page.goto(url)
+                page.reload()
+                expect(l("#choices button")).to_have_text(["Alberta", "Nova Scotia"])
+                expect(l("#proof")).to_be_hidden()
+                l("#choices button").last.press("Enter")
+                expect(l("#answer")).to_contain_text("1/1")
+                expect(l("#proof")).to_contain_text("line 1178")
+                l("#inspect").click()
+                assert page.url == base + pair
+                expect(l("#pair-source")).to_contain_text("v28465556")
+                for width in (1280,1024,850,768,390,320):
+                    page.set_viewport_size({"width":width,"height":840})
+                    for i in (0,2):
+                        l("#matchups button").nth(i).click()
+                        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width
+                l("#play").click()
+                for i in range(5):
+                    assert l("#choices button").count() == 2
+                    l("#choices button").first.click()
+                    expect(l("#proof")).to_contain_text("22100100.csv")
+                    if i < 4:
+                        l("#advance").click()
+                l("#inspect").click()
+                expect(l("#scope-note")).to_have_text("Canada only")
+                l("#radioMode").click()
+                expect(l("#stereo")).to_be_hidden()
+                assert "vs=" not in page.url
                 assert not errors, errors
                 browser.close()
-            print("Browser checks passed for tuning, national views, quiz, CSV, deep links and mobile.")
+            print("Browser checks passed for tuning, national views, comparisons, quizzes, CSV, deep links and mobile.")
         finally:
             server.shutdown()
 

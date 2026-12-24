@@ -74,6 +74,10 @@ def extract(folder=None):
     require(tables['place']['labels'] == tables['audience']['labels'], "Inconsistent formats")
     for label, mode, group, year, fmt in config["presets"]:
         require(label and any(row[:3] == [year, group, fmt] for row in tables[mode]["rows"]), "Missing preset")
+    for label, mode, group, year, fmt, vs in config["pairs"]:
+        require(label and group != vs, "Comparison needs two different groups")
+        for key in (group, vs):
+            require(any(row[:3] == [year, key, fmt] for row in tables[mode]["rows"]), "Missing comparison")
     return json.dumps({**config, "tables": tables}, ensure_ascii=False, separators=(',', ':')) + '\n'
 
 

@@ -2,14 +2,21 @@
 
 [Turn the dial on CoolCode](https://coolcode.ca/dialback/)
 
-Which stations got the most listening time in your province? Explore the 1999–2007 archive by year and format, or play five rounds with the top three formats in a randomly chosen province and year. Each correct guess earns one point. Every answer shows the source lines and a route back to the full chart.
+Did country stations take a bigger share of radio listening time in Alberta or Nova Scotia? [Try the 2007 question](https://coolcode.ca/dialback/#place=ab&year=2007&format=country&vs=ns&challenge=1), then jump to the year the two provinces were closest.
 
 <!-- coolcode:guide -->
-Turn the year dial or use the arrow keys, then choose a format to see its history. In Saskatchewan, country stations took 39.7% of listening time in 1999 and 35.9% in 2007. Switch to Age groups for the separate national survey breakdown. A dash marks an absent observation. The CSV button downloads all years for the active table.
+Turn the year dial or use the arrow keys to explore Canadian radio from 1999 to 2007. Choose Compare to put two provinces or two national audiences side by side. Pick a format, then jump to the closest or widest gap. Try Quiz for five rounds, or use Copy quiz link to challenge a friend to one question. The charts show each format’s share of radio listening time. A dash marks a missing entry. CSV downloads all years in the selected table.
 <!-- /coolcode:guide -->
+
+## Two ways to play
+
+**Top format** gives you the three leading station formats for a province and year. Pick the one that received the most listening time. **Head to head** gives you a format and a year. Pick which group gave it the larger share of their listening time. Select Age groups first to play with national age bands. Five rounds, one point per correct answer. Each answer shows the original source lines and a link to inspect the full chart.
+
+The head-to-head game draws a new format each round, excludes ties and skips aggregate groups. Custom comparisons also allow Canada overall and the adult totals. The page flags overlap when one group contains the other. Copy link opens your chart. Copy quiz link creates a single question from a pair of unequal published shares.
 
 ## Reproduce a number
 
+- [Alberta vs Nova Scotia](https://coolcode.ca/dialback/#place=ab&year=2007&format=country&vs=ns) uses country stations in 22100099.csv, lines 1256 and 1178 including the header. Vectors v28465556 and v28465478 show 23.1% and 24.0% in 2007, a gap of 0.9 percentage points. Follow the same vectors through all nine years to find the widest gap in 2001 (10.7 points) and the closest in 2003 (0.2 points). The lead changed hands. These are differences between rounded survey estimates. They do not establish statistical significance.
 - [Country in Saskatchewan](https://coolcode.ca/dialback/#place=sk&year=2007&format=country) uses Statistics Canada [table 22-10-0099-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=2210009901), [original ZIP](https://www150.statcan.gc.ca/n1/tbl/csv/22100099-eng.zip). In 22100099.csv filter VECTOR to v28465543. REF_DATE 1999 and 2007 are lines 102 and 1243 including the header. The change is 35.9 minus 39.7, or −3.8 percentage points.
 - [Contemporary music among teens](https://coolcode.ca/dialback/#audience=teens&year=2007&format=contemporary) uses [table 22-10-0100-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=2210010001), [original ZIP](https://www150.statcan.gc.ca/n1/tbl/csv/22100100-eng.zip). In 22100100.csv vector v28465623, lines 47 and 1592, falls from 42.4% to 27.3% of radio listening time for Canadians aged 12–17.
 - The selected observation reports the exact format name, table, line number, vector and coordinate. Download the active table as a normalized CSV, or open the original ZIP for definitions and all source columns.
@@ -24,7 +31,7 @@ The province table includes Canada overall and ten provinces (1,276 observations
 
 ## Expand or customize
 
-1. Edit presets in `scripts/edition.json`. For example, append `["Nova Scotia CBC", "place", "ns", 2004, "cbc"]`. The first entry is the opening example. Group codes and format keys in the same file map to the original metadata member IDs in numeric order. The rounds setting is bounded by the available provinces. Every published year and format remains available without a preset.
+1. Edit presets in `scripts/edition.json`. For example, append `["Nova Scotia CBC", "place", "ns", 2004, "cbc"]`. The first entry is the opening example. To add a comparison, append an entry such as `["Talk", "place", "on", 2005, "talk", "bc"]` to `pairs`. Use two different groups with published observations in the same table. Group codes and format keys in the same file map to the original metadata member IDs in numeric order. The rounds setting is bounded by the available provinces. Every published year and format remains available without a preset.
 2. Run `python3 scripts/import_radio.py` to rebuild `web/radio.json` from both official ZIPs, or use `--folder /path/to/files` with 22100099-eng.zip and 22100100-eng.zip. Append `--check` to compare without writing. The importer checks the SHA-256 of each uncompressed CSV, dimensions, labels, flags, coverage and totals before replacing the edition. An unexpected source change needs a review before editing the pinned hashes, capture date or coverage assertions. Keep the previous release in Git and review the public coverage notes and tests together with any changed inputs.
 3. Run the checks below and inspect the local preview. The normal build uses the committed edition offline. Playwright is a test-only dependency.
 

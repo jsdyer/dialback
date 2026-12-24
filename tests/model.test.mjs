@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { catalog, view, toHash, fromHash, percent, delta, quiz, csv } from '../web/model.mjs';
+import { catalog, view, toHash, fromHash, percent, delta, quiz, csv, opponent, comparison, pairQuestion, pairQuiz } from '../web/model.mjs';
 
 const raw = JSON.parse(readFileSync(new URL('../web/radio.json',import.meta.url),'utf8'));
 const db = catalog(raw);
@@ -74,4 +74,55 @@ test('CSV includes exact audience names and preserves embedded commas', () => {
   assert.equal(text.trim().split('\r\n').length,1741);
   assert.match(text,/"Canada","Teens 12 to 17 years","Contemporary music","27.3","v28465623"/);
   assert.match(text,/"Golden-oldies, rock music"/);
+});
+
+test('pair links keep the same table and expose two precise source records', () => {
+  for (const seed of db.pairs) {
+    assert.equal(opponent(db,seed),seed.vs);
+    assert.equal(toHash(fromHash(db,toHash(seed))),toHash(seed));
+    assert.ok(pairQuestion(db,seed));
+  }
+  const state = fromHash(db,'#place=ab&year=2007&format=country&vs=ns&challenge=1');
+  const {current,all,trend,widest,closest} = comparison(db,state);
+  assert.deepEqual([widest.year,widest.gap],[2001,-10.7]);
+  assert.deepEqual([closest.year,closest.gap],[2003,.2]);
+  assert.equal(current.gap,-.9);
+  assert.equal(comparison(db,{...state,group:'ns',vs:'ab'}).current.gap,.9);
+  assert.equal(trend.length,9);
+  assert.equal(all.length,13);
+  assert.deepEqual([all[0].format,all[0].gap],['contemporary',-14]);
+  assert.deepEqual(pairQuestion(db,state).choices.map(r=>[r.value,r.line,r.vector]),[
+    [23.1,1256,'v28465556'],[24,1178,'v28465478']]);
+  for (const vs of ['teens','ab','__proto__']) {
+    assert.equal(comparison(db,fromHash(db,'#place=ab&year=2007&format=country&vs='+vs)),null);
+  }
+});
+
+test('an unavailable pair and a pair of zeroes cannot become a challenge', () => {
+  const tie = fromHash(db,'#place=ab&year=2007&format=dance&vs=ns');
+  const absent = {...tie,year:1999};
+  assert.equal(comparison(db,tie).current.gap,0);
+  assert.equal(comparison(db,absent).current.gap,null);
+  assert.equal(pairQuestion(db,tie),null);
+  assert.equal(pairQuestion(db,absent),null);
+});
+
+test('generated games have one winner per format and omit aggregate groups', () => {
+  for (const mode of Object.keys(db.tables)) {
+    for (const seed of [0,.3,.8,.999]) {
+      const rounds = pairQuiz(db,mode,()=>seed);
+      assert.equal(new Set(rounds.map(q=>q.pair.format)).size,5);
+      for (const {choices,winner,pair} of rounds) {
+        assert.equal(choices.length,2);
+        assert.equal(winner.mode,mode);
+        assert.equal(winner.value,Math.max(...choices.map(r=>r.value)));
+        assert.notEqual(choices[0].value,choices[1].value);
+        for (const r of choices) {
+          assert.doesNotMatch(r.group,/plus$|^ca$/);
+          assert.equal(r.year,pair.year);
+          assert.equal(r.format,pair.format);
+        }
+      }
+    }
+  }
 });

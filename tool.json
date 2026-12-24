@@ -1,7 +1,7 @@
 {
   "id": "dialback",
   "title": "Dial Back",
-  "description": "Explore Canadian radio listening by province, year and audience from 1999 to 2007. Turn the dial and guess the leading format.",
+  "description": "Tune through Canadian radio history from 1999 to 2007. Compare two audiences or play a quiz.",
   "category": "explorers",
   "tags": [
     "Statistics Canada",
@@ -11,7 +11,11 @@
     "Canadian history",
     "quiz",
     "CBC",
-    "listening time"
+    "listening time",
+    "radio quiz",
+    "radio formats",
+    "country music",
+    "compare provinces"
   ],
   "icon": "radio-tower",
   "url": "/dialback/",

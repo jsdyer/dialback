@@ -32,5 +32,10 @@
     ["Teen hits", "audience", "teens", 2007, "contemporary"],
     ["CBC on the coast", "place", "bc", 2007, "cbc"]
   ],
+  "pairs": [
+    ["Country", "place", "ab", 2007, "country", "ns"],
+    ["Coastal CBC", "place", "bc", 2007, "cbc", "pe"],
+    ["Teen hits", "audience", "teens", 2007, "contemporary", "f65"]
+  ],
   "rounds": 5
 }
