@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import sys
 import threading
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -37,7 +37,7 @@ def main():
                 page.goto(base)
                 l = page.locator
                 l("#explorer").wait_for()
-                assert l("#value").inner_text() == "35.9%"
+                expect(l("#value")).to_have_text("35.9%")
                 assert l("#comparison button").count() == 10
                 page.screenshot(path=screenshots / "dialback-desktop.png", full_page=True)
                 l("#knob").press("Home")
@@ -91,7 +91,7 @@ def main():
                 page.goto(base + "#method")
                 l("#method p").first.wait_for()
                 l("#method a").first.click()
-                assert l("#value").inner_text() == "35.9%"
+                expect(l("#value")).to_have_text("35.9%")
                 for width in (320,375,768,830,1024,1280):
                     page.set_viewport_size({"width":width,"height":900})
                     l("#group").select_option("nl")

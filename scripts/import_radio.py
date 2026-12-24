@@ -6,7 +6,7 @@ from hashlib import sha256
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +67,8 @@ def extract(folder=None):
         if folder:
             raw = (folder / name).read_bytes()
         else:
-            with urlopen(url, timeout=60) as response:
+            request = Request(url, headers={"User-Agent": "CoolCode Dial Back (https://coolcode.ca/dialback/)"})
+            with urlopen(request, timeout=60) as response:
                 raw = response.read()
         tables[mode] = parse_table(mode, source, config["formats"], raw) | {"zip": url}
     require(tables['place']['labels'] == tables['audience']['labels'], "Inconsistent formats")
